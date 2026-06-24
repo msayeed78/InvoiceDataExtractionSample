@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice AI Pilot</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e1e4e8;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 720px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+      color: #f0f6fc;
+    }
+
+    .subtitle {
+      color: #8b949e;
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Upload area */
+    .upload-area {
+      border: 2px dashed #30363d;
+      border-radius: 12px;
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #161b22;
+    }
+
+    .upload-area:hover,
+    .upload-area.dragover {
+      border-color: #58a6ff;
+      background: #1a2233;
+    }
+
+    .upload-area svg {
+      width: 40px;
+      height: 40px;
+      fill: #58a6ff;
+      margin-bottom: 0.75rem;
+    }
+
+    .upload-area p {
+      color: #8b949e;
+      font-size: 0.9rem;
+    }
+
+    .upload-area .formats {
+      font-size: 0.75rem;
+      color: #484f58;
+      margin-top: 0.5rem;
+    }
+
+    input[type="file"] { display: none; }
+
+    /* File name display */
+    .file-info {
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding: 0.6rem 1rem;
+      background: #1c2128;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #c9d1d9;
+    }
+
+    .file-info.visible { display: flex; }
+
+    .file-info .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #58a6ff;
+      color: #0d1117;
+    }
+
+    .file-info .badge.pdf { background: #f85149; color: #fff; }
+
+    /* Button */
+    .btn {
+      display: none;
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.7rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #238636;
+      color: #fff;
+      transition: background 0.2s;
+    }
+
+    .btn:hover { background: #2ea043; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.visible { display: block; }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      margin: 1.5rem auto;
+      width: 32px;
+      height: 32px;
+      border: 3px solid #30363d;
+      border-top-color: #58a6ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .spinner.visible { display: block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status-msg {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #8b949e;
+      margin-top: 0.5rem;
+    }
+
+    /* Result */
+    .result {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    .result.visible { display: block; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .result-header .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #3fb950;
+    }
+
+    .result-header span {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .tab {
+      padding: 0.5rem 1.2rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #8b949e;
+      background: none;
+      border: none;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .tab:hover { color: #c9d1d9; }
+
+    .tab.active {
+      color: #f0f6fc;
+      border-bottom-color: #58a6ff;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Tables */
+    .invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      background: #161b22;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #30363d;
+    }
+
+    .invoice-table th {
+      background: #1c2128;
+      color: #8b949e;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      padding: 0.6rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .invoice-table td {
+      padding: 0.55rem 1rem;
+      color: #c9d1d9;
+      border-bottom: 1px solid #21262d;
+    }
+
+    .invoice-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .invoice-table .label {
+      color: #8b949e;
+      font-weight: 500;
+      width: 160px;
+    }
+
+    .invoice-table .value {
+      color: #f0f6fc;
+      font-weight: 600;
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 1rem 0 0.5rem;
+    }
+
+    .items-table .amount {
+      text-align: right;
+    }
+
+    .items-table th:last-child,
+    .items-table td:last-child {
+      text-align: right;
+    }
+
+    .total-row td {
+      font-weight: 700;
+      color: #58a6ff;
+      border-top: 2px solid #30363d;
+    }
+
+    pre {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: #c9d1d9;
+    }
+
+    .error {
+      margin-top: 1.5rem;
+      padding: 0.75rem 1rem;
+      background: #3d1214;
+      border: 1px solid #f8514933;
+      border-radius: 8px;
+      color: #f85149;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .error.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📄 Invoice AI Pilot</h1>
+    <p class="subtitle">Upload an invoice (PDF or image) to extract structured data via local LLM</p>
+
+    <!-- Upload area -->
+    <div class="upload-area" id="dropZone">
+      <svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+      <p>Drop file here or click to browse</p>
+      <p class="formats">PDF · PNG · JPG · JPEG — max 20 MB</p>
+    </div>
+
+    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg">
+
+    <div class="file-info" id="fileInfo">
+      <span class="badge" id="fileBadge">IMG</span>
+      <span id="fileName"></span>
+    </div>
+
+    <button class="btn" id="extractBtn">Extract Invoice Data</button>
+
+    <!-- Loading -->
+    <div class="spinner" id="spinner"></div>
+    <p class="status-msg" id="statusMsg"></p>
+
+    <!-- Result -->
+    <div class="result" id="result">
+      <div class="result-header">
+        <div class="dot"></div>
+        <span>Extraction Result</span>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="tableView">📊 Table</button>
+        <button class="tab" data-tab="jsonView">{ } JSON</button>
+      </div>
+
+      <div class="tab-content active" id="tableView"></div>
+      <div class="tab-content" id="jsonView">
+        <pre id="resultJson"></pre>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error" id="errorBox"></div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileBadge = document.getElementById('fileBadge');
+    const fileName = document.getElementById('fileName');
+    const extractBtn = document.getElementById('extractBtn');
+    const spinner = document.getElementById('spinner');
+    const statusMsg = document.getElementById('statusMsg');
+    const result = document.getElementById('result');
+    const resultJson = document.getElementById('resultJson');
+    const tableView = document.getElementById('tableView');
+    const errorBox = document.getElementById('errorBox');
+
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    let selectedFile = null;
+
+    // Drag & drop
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      selectedFile = file;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const isPdf = ext === 'pdf';
+
+      fileName.textContent = file.name;
+      fileBadge.textContent = isPdf ? 'PDF' : 'IMG';
+      fileBadge.className = 'badge' + (isPdf ? ' pdf' : '');
+      fileInfo.classList.add('visible');
+      extractBtn.classList.add('visible');
+
+      // Reset previous results
+      result.classList.remove('visible');
+      errorBox.classList.remove('visible');
+    }
+
+    extractBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      // UI: loading state
+      extractBtn.disabled = true;
+      spinner.classList.add('visible');
+      statusMsg.textContent = 'Sending to LLM… this may take 15–60 seconds on CPU.';
+      result.classList.remove('visible');
+      errorBox.classList.remove('visible');
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      try {
+        const res = await fetch('/api/v1/extract-invoice', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Extraction failed');
+        }
+
+        resultJson.textContent = JSON.stringify(data.data, null, 2);
+        renderTable(data.data);
+        result.classList.add('visible');
+      } catch (err) {
+        errorBox.textContent = '⚠ ' + err.message;
+        errorBox.classList.add('visible');
+      } finally {
+        spinner.classList.remove('visible');
+        statusMsg.textContent = '';
+        extractBtn.disabled = false;
+      }
+    });
+
+    function renderTable(data) {
+      // Build invoice header table
+      const fields = [
+        ['Vendor', data.vendor_name],
+        ['Invoice #', data.invoice_number],
+        ['Date', data.invoice_date],
+        ['Currency', data.currency],
+        ['Total Amount', formatNum(data.total_amount)],
+      ];
+
+      let html = '<p class="section-label">Invoice Details</p>';
+      html += '<table class="invoice-table">';
+      fields.forEach(([label, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          html += `<tr><td class="label">${esc(label)}</td><td class="value">${esc(String(value))}</td></tr>`;
+        }
+      });
+      html += '</table>';
+
+      // Build line items table
+      const items = data.line_items || [];
+      if (items.length > 0) {
+        html += '<p class="section-label">Line Items</p>';
+        html += '<table class="invoice-table items-table">';
+        html += '<thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>';
+        html += '<tbody>';
+        items.forEach((item, i) => {
+          html += `<tr>
+            <td>${i + 1}</td>
+            <td>${esc(item.description || '')}</td>
+            <td>${formatNum(item.quantity)}</td>
+            <td class="amount">${formatNum(item.unit_price)}</td>
+            <td class="amount">${formatNum(item.total)}</td>
+          </tr>`;
+        });
+        // Total row
+        if (data.total_amount !== undefined) {
+          html += `<tr class="total-row">
+            <td colspan="4" style="text-align:right">Total</td>
+            <td class="amount">${esc(String(data.currency || ''))} ${formatNum(data.total_amount)}</td>
+          </tr>`;
+        }
+        html += '</tbody></table>';
+      }
+
+      // Render any extra fields not in the standard schema
+      const knownKeys = new Set(['vendor_name','invoice_number','invoice_date','currency','total_amount','line_items']);
+      const extras = Object.entries(data).filter(([k]) => !knownKeys.has(k));
+      if (extras.length > 0) {
+        html += '<p class="section-label">Additional Fields</p>';
+        html += '<table class="invoice-table">';
+        extras.forEach(([key, value]) => {
+          html += `<tr><td class="label">${esc(key)}</td><td class="value">${esc(typeof value === 'object' ? JSON.stringify(value) : String(value))}</td></tr>`;
+        });
+        html += '</table>';
+      }
+
+      tableView.innerHTML = html;
+    }
+
+    function esc(str) {
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    function formatNum(n) {
+      if (n === undefined || n === null) return '';
+      const num = Number(n);
+      return isNaN(num) ? String(n) : num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+  </script>
+</body>
+</html>

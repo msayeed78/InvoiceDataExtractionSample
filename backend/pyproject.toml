@@ -9,4 +9,5 @@ dependencies = [
     "python-multipart>=0.0.9",
     "ollama>=0.4.0",
     "PyMuPDF>=1.24.0",
+    "google-generativeai>=0.8.0",
 ]

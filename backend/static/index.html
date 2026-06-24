@@ -33,7 +33,60 @@
     .subtitle {
       color: #8b949e;
       font-size: 0.85rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Provider selector */
+    .provider-selector {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .provider-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1rem;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      background: #161b22;
+      color: #8b949e;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .provider-btn:hover {
+      border-color: #484f58;
+      color: #c9d1d9;
+    }
+
+    .provider-btn.active {
+      border-color: #58a6ff;
+      background: #1a2233;
+      color: #f0f6fc;
+    }
+
+    .provider-btn .tag {
+      font-size: 0.6rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .provider-btn .tag.local {
+      background: #238636;
+      color: #fff;
+    }
+
+    .provider-btn .tag.cloud {
+      background: #8957e5;
+      color: #fff;
     }
 
     /* Upload area */
@@ -296,7 +349,19 @@
 <body>
   <div class="container">
     <h1>📄 Invoice AI Pilot</h1>
-    <p class="subtitle">Upload an invoice (PDF or image) to extract structured data via local LLM</p>
+    <p class="subtitle">Upload an invoice (PDF or image) to extract structured data</p>
+
+    <!-- Provider selector -->
+    <div class="provider-selector">
+      <button class="provider-btn active" data-provider="ollama">
+        🦙 Ollama — qwen2.5vl:3b
+        <span class="tag local">Local</span>
+      </button>
+      <button class="provider-btn" data-provider="gemini">
+        ✨ Gemini 2.5 Flash
+        <span class="tag cloud">Cloud</span>
+      </button>
+    </div>
 
     <!-- Upload area -->
     <div class="upload-area" id="dropZone">
@@ -396,18 +461,32 @@
       errorBox.classList.remove('visible');
     }
 
+    // Provider switching
+    let selectedProvider = 'ollama';
+    document.querySelectorAll('.provider-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.provider-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedProvider = btn.dataset.provider;
+      });
+    });
+
     extractBtn.addEventListener('click', async () => {
       if (!selectedFile) return;
 
       // UI: loading state
       extractBtn.disabled = true;
       spinner.classList.add('visible');
-      statusMsg.textContent = 'Sending to LLM… this may take 15–60 seconds on CPU.';
+      const isCloud = selectedProvider === 'gemini';
+      statusMsg.textContent = isCloud
+        ? 'Sending to Gemini Cloud… usually 5–15 seconds.'
+        : 'Sending to Ollama… this may take 15–60 seconds on CPU.';
       result.classList.remove('visible');
       errorBox.classList.remove('visible');
 
       const formData = new FormData();
       formData.append('file', selectedFile);
+      formData.append('provider', selectedProvider);
 
       try {
         const res = await fetch('/api/v1/extract-invoice', {
